@@ -15,7 +15,7 @@
 // ВАЖНО: при каждом релизе с изменениями в index.html увеличивайте CACHE_VERSION —
 // сам файл sw.js должен измениться, иначе браузер не увидит новую версию воркера
 // и баннер «Доступна новая версия» не появится.
-const CACHE_VERSION = 'v23';
+const CACHE_VERSION = 'v24';
 const CACHE_NAME = `schedule-106-107-shell-${CACHE_VERSION}`;
 
 // Критичные файлы: без них воркер не устанавливается.
@@ -26,7 +26,8 @@ const SHELL_ASSETS = [
 ];
 
 // Не критичны: если какого-то файла нет (404), воркер всё равно устанавливается.
-const ICON_ASSETS = [
+const OPTIONAL_ASSETS = [
+  './paper.jpg',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
@@ -42,7 +43,7 @@ self.addEventListener('install', (event) => {
       // воркера не попала устаревшая копия оболочки.
       await cache.addAll(SHELL_ASSETS.map((url) => new Request(url, { cache: 'reload' })));
       await Promise.allSettled(
-        ICON_ASSETS.map((url) => cache.add(new Request(url, { cache: 'reload' })))
+        OPTIONAL_ASSETS.map((url) => cache.add(new Request(url, { cache: 'reload' })))
       );
     })
   );

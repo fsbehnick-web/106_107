@@ -252,6 +252,15 @@ try{if((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||na
     font-feature-settings: "kern" 1, "liga" 1;
     transition: background-color .4s var(--ease), var(--t-color);
   }
+  @media screen {
+    :root[data-theme="terracotta"] body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      background-image: linear-gradient(#f2e6d640, #f2e6d640), url('./paper.jpg');
+      background-size: 100% 100%, 854px auto;
+      background-position: center top;
+    }
+  }
   .wrap{max-width: 800px; margin: 0 auto;}
 
   @keyframes dropIn{
