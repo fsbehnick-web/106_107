@@ -2540,7 +2540,7 @@ b,strong{font-weight:600}
   <button class="sheet-close" onclick="closeCalSheet()" aria-label="Закрыть">✕</button>
   <div class="sheet-header" id="calHeader">
     <div class="sheet-time">Выбор даты</div>
-    <h3 class="sheet-title" id="calSheetTitle">1 сентября – 30 декабря 2026</h3>
+    <h3 class="sheet-title" id="calSheetTitle">1 сентября 2026 – 23 января 2027</h3>
   </div>
   <div class="sheet-body">
     <div id="calBody"></div>
@@ -2641,9 +2641,9 @@ function generateGroupMaps() {
 
 const SCHEDULE_START = "2026-09-01";
 const OVERALL_START = "2026-09-01";
-const OVERALL_END = "2026-12-30";
+const OVERALL_END = "2027-01-23";
 const REGULAR_START = "2026-09-14";
-const REGULAR_END = OVERALL_END;
+const REGULAR_END = "2026-12-30";
 const MONTH_SHORT_RU = ["янв","фев","мар","апр","май","июн","июл","авг","сен","окт","ноя","дек"];
 const MONTH_FULL_RU = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
 
@@ -2775,7 +2775,7 @@ function applyDayRule(list, rule){
 
 function buildRegularDaySchedule(group, dateISO){
   const weekday = weekdayIndex(dateISO);
-  const dayTemplate = (weeklyTemplate[group] && weeklyTemplate[group][weekday]) || [];
+  const dayTemplate = dateISO <= REGULAR_END ? (weeklyTemplate[group]?.[weekday] || []) : [];
   const parity = weekTypeFor(dateISO);
   let list = dayTemplate.filter(it=>{
     if(it.week !== "all" && it.week !== parity) return false;
@@ -2805,7 +2805,7 @@ function getDaySchedule(group, dateISO){
     const store = group === 'g106' ? g106 : g107;
     return store[dateISO] || [];
   }
-  if(dateISO > REGULAR_END) return [];
+  if(dateISO > OVERALL_END) return [];
   return buildRegularDaySchedule(group, dateISO);
 }
 
@@ -2972,7 +2972,7 @@ function firstStart(items){
   if(!items || items.length===0) return null;
   const first = items[0];
   const parts = first.t.split(/[-–—]/);
-  return parts.length===2 ? parts[0].trim() : null;
+  return parts[0].trim();
 }
 
 function lastEnd(items){
@@ -2986,6 +2986,7 @@ function freeWindowsText(items){
   if(items.length===0) return "весь день";
   const start = firstStart(items);
   const end = lastEnd(items);
+  if(start && !end) return `начало в ${start}`;
   if(!start || !end) return null;
   return `с ${start} до ${end}`;
 }
@@ -3136,6 +3137,8 @@ function minutesNow(){
 }
 
 function parseRange(t){
+  // В расписании сессии указано только начало.
+  if(/^\d{1,2}:\d{2}$/.test(t)) return [startMinutes(t), null];
   const parts = t.split(/[-–—]/);
   if(parts.length!==2) return null;
   const [sh,sm] = parts[0].split(":").map(Number);
@@ -3212,7 +3215,7 @@ function computeLiveIndices(items, now){
   let nowIdx = -1, nextIdx = -1, nextStart = Infinity;
   for(let i=0;i<items.length;i++){
     const range = parseRange(items[i].t);
-    if(range && now >= range[0] && now <= range[1]){ nowIdx = i; break; }
+    if(range && range[1] !== null && now >= range[0] && now <= range[1]){ nowIdx = i; break; }
   }
   if(nowIdx === -1){
     items.forEach((it,i)=>{
@@ -3240,6 +3243,8 @@ function pulseStateFor(group){
     const range = parseRange(items[nextIdx].t);
     return {status:'next', idx:nextIdx, item:items[nextIdx], minutesUntil: range[0]-now};
   }
+  const last = items[items.length - 1];
+  if(parseRange(last.t)?.[1] === null) return {status:'started', item:last};
   return {status:'done'};
 }
 
@@ -3259,6 +3264,9 @@ function pulseRowHtml(group, label){
     </div>`;
   }
   const st = pulseStateFor(group);
+  if(st.status === 'started'){
+    return `<div class="pulse-row" ${styleAttr}><div class="pulse-text"><b>${label} · начало в ${escapeHtml(st.item.t)}</b><span>${escapeHtml(st.item.w)}</span></div></div>`;
+  }
   if(st.status === 'now'){
     const minutesLeft = Math.max(st.minutesLeft, 0);
     return `<div class="pulse-row" ${styleAttr} ${pulseBtnAttrs(group, st.idx)}>
@@ -3384,7 +3392,7 @@ function slotHtml(it, i, group, isLive, now, nowIdx=-1, nextIdx=-1, iso=currentD
     } else if(i === nextIdx){
       const minutesUntil = range[0]-now;
       timeLeftHtml = `<div class="time-left">через ${minutesUntil>0?formatLeft(minutesUntil):'<1м'}</div>`;
-    } else if(now > range[1]){
+    } else if(range[1] !== null && now > range[1]){
       cls += " past";
     }
   }
@@ -3430,7 +3438,7 @@ function renderSlots(container, items, emptyText, group){
     if(i > 0){
       const prevRange = parseRange(items[i-1].t);
       const curRange = parseRange(items[i].t);
-      if(prevRange && curRange && (curRange[0] - prevRange[1]) >= 25){
+      if(prevRange && prevRange[1] !== null && curRange && (curRange[0] - prevRange[1]) >= 25){
         const gap = curRange[0] - prevRange[1];
         const nextStart = (items[i].t.split(/[-–—]/)[0] || '').trim();
         out.push(`<div class="break-divider"><span class="break-label">Окно ${formatLeft(gap)} · до ${escapeHtml(nextStart)}</span></div>`);
@@ -3478,7 +3486,7 @@ function refreshLiveIndicators(container, items){
       timeLeftEl.textContent = text;
       if(progressEl) progressEl.remove();
     } else {
-      if(range && now > range[1]) el.classList.add('past');
+      if(range && range[1] !== null && now > range[1]) el.classList.add('past');
       if(timeLeftEl) timeLeftEl.remove();
       if(progressEl) progressEl.remove();
     }
@@ -3648,8 +3656,8 @@ function icsUidFor(dateISO, hhmm, title, groupLabel){
 
 function itemToVevent(dateISO, it, groupLabel){
   const range = it.t.split(/[-–—]/);
-  if(range.length !== 2) return null;
-  const start = range[0].trim(), end = range[1].trim();
+  if(!parseRange(it.t)) return null;
+  const start = range[0].trim(), end = range[1]?.trim();
   const mine = mySub(it);
   const location = mine ? (mine.where || '') : it.sub && it.sub.length
     ? it.sub.map(s=>{
@@ -3669,7 +3677,7 @@ function itemToVevent(dateISO, it, groupLabel){
     `UID:${icsUidFor(dateISO, start, it.w, groupLabel)}`,
     `DTSTAMP:${icsStampFor(dateISO, start)}`,
     `DTSTART:${icsStampFor(dateISO, start)}`,
-    `DTEND:${icsStampFor(dateISO, end)}`,
+    end ? `DTEND:${icsStampFor(dateISO, end)}` : null,
     `SUMMARY:${icsEscape(`${groupLabel} · ${it.w}`)}`,
     location ? `LOCATION:${icsEscape(location)}` : null,
     `DESCRIPTION:${icsEscape(descr)}`,
@@ -4673,7 +4681,7 @@ function switchViewMode(mode, persist = true){
 function gridLiveClass(iso, it, now){
   if(iso !== TODAY) return '';
   const r = parseRange(it.t);
-  if(!r) return '';
+  if(!r || r[1] === null) return '';
   if(now >= r[0] && now <= r[1]) return ' now';
   return now > r[1] ? ' past' : '';
 }
@@ -4815,7 +4823,7 @@ function calculateStats(group){
     totalClasses += items.length;
     items.forEach(it=>{
       const range = parseRange(it.t);
-      if(range) totalMinutes += range[1] - range[0];
+      if(range && range[1] !== null) totalMinutes += range[1] - range[0];
       subjectCount.set(it.w, (subjectCount.get(it.w) || 0) + 1);
       teachersOf(it).forEach(t=> teacherCount.set(t, (teacherCount.get(t) || 0) + 1));
     });
@@ -5782,7 +5790,7 @@ function renderRelated(group, iso, item){
     if(e.iso < TODAY) return true;
     if(e.iso > TODAY) return false;
     const r = parseRange(e.item.t);
-    return !!r && r[1] < nowM;
+    return !!r && r[1] !== null && r[1] < nowM;
   }).length;
   const leftCount = list.length - passedCount;
   const pct = Math.round((cur + 1) / list.length * 100);
