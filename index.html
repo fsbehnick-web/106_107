@@ -15,7 +15,8 @@
 (function(){
   try{
     var BUILTIN = {mocha:'#1c1714', terracotta:'#f2e6d6', 'crimson-cloud':'#f4f7f0', 'forest-cream':'#16261a',
-      'bronze-night':'#161d35', 'olive-wine':'#47202a', 'rust-sand':'#eee3c8', 'moss-ivory':'#faf6e4'};
+      'bronze-night':'#161d35', 'olive-wine':'#47202a', 'rust-sand':'#eee3c8', 'moss-ivory':'#faf6e4',
+      'cherry-light':'#fff4f4', 'cherry-dark':'#1c0202'};
     var root = document.documentElement, meta = document.getElementById('themeColorMeta');
     var light = !!(window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
     var system = light ? 'terracotta' : 'mocha';
@@ -116,6 +117,50 @@ try{if((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||na
     --parity-2: #99566e;
     --parity-2-soft: rgba(153,86,110,0.1);
     --shadow: 0 10px 26px -14px rgba(168,77,87,0.18);
+  }
+  :root[data-theme="cherry-light"]{
+    color-scheme: light;
+    --bg: #fff4f4;
+    --panel: #fffbf9;
+    --panel-2: #ffe9ee;
+    --line: #edc4cb;
+    --g106: #892123;
+    --g106-dim: #b34450;
+    --g106-soft: #89212312;
+    --g107: #bd0025;
+    --g107-dim: #f00222;
+    --g107-soft: #f0022212;
+    --text: #1c0202;
+    --text-dim: #774049;
+    --free: #833453;
+    --parity-1: #802132;
+    --parity-1-soft: #89212314;
+    --parity-2: #a50734;
+    --parity-2-soft: #ffcadb;
+    --shadow: 0 10px 28px -14px #89212338;
+    --cherry-glow: #ffcadb;
+  }
+  :root[data-theme="cherry-dark"]{
+    color-scheme: dark;
+    --bg: #1c0202;
+    --panel: #320c10;
+    --panel-2: #44151c;
+    --line: #682731;
+    --g106: #ffcadb;
+    --g106-dim: #cf8297;
+    --g106-soft: #ffcadb18;
+    --g107: #ff7886;
+    --g107-dim: #f00222;
+    --g107-soft: #ff42551c;
+    --text: #fffbf9;
+    --text-dim: #dfacb4;
+    --free: #ffd2bd;
+    --parity-1: #ffcadb;
+    --parity-1-soft: #ffcadb19;
+    --parity-2: #ff97a0;
+    --parity-2-soft: #89212388;
+    --shadow: 0 12px 32px -12px #100001b3;
+    --cherry-glow: #89212388;
   }
   :root[data-theme="forest-cream"]{
     color-scheme: dark;
@@ -253,6 +298,11 @@ try{if((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||na
     transition: background-color .4s var(--ease), var(--t-color);
   }
   @media screen {
+    :root[data-theme^="cherry-"] body{
+      min-height:100dvh;
+      background-image:radial-gradient(ellipse 85% 440px at 85% 0, var(--cherry-glow), transparent);
+      background-repeat:no-repeat;
+    }
     :root[data-theme="terracotta"] body {
       min-height: 100vh;
       min-height: 100dvh;
@@ -4303,6 +4353,8 @@ const THEMES = [
   {id:'mocha',         name:'Мокко',        bg:'#1c1714', a:'#cdb083', b:'#c98583'},
   {id:'terracotta',    name:'Терракота',    bg:'#f2e6d6', a:'#6e5f44', b:'#91523a'},
   {id:'crimson-cloud', name:'Алый туман',   bg:'#f4f7f0', a:'#a84d57', b:'#85455f'},
+  {id:'cherry-light',  name:'Вишня · светлая', bg:'#fff4f4', a:'#892123', b:'#bd0025'},
+  {id:'cherry-dark',   name:'Вишня · тёмная',  bg:'#1c0202', a:'#ffcadb', b:'#ff7886'},
   {id:'forest-cream',  name:'Лесной крем',  bg:'#16261a', a:'#d8cbb2', b:'#a8c2a5'},
   {id:'bronze-night',  name:'Бронзовая ночь', bg:'#161d35', a:'#cfaa7a', b:'#c08f7e'},
   {id:'olive-wine',    name:'Олива и вино', bg:'#47202a', a:'#b7b886', b:'#d4bb92'},
@@ -4341,6 +4393,8 @@ function getThemeDescription(id){
     'mocha': 'Тёмная тема',
     'terracotta': 'Светлая тема',
     'crimson-cloud': 'Светлая, красный акцент',
+    'cherry-light': 'Сливки и розовый',
+    'cherry-dark': 'Бордо и алый',
     'forest-cream': 'Тёмная, лесная',
     'bronze-night': 'Тёмная, бронзовая',
     'olive-wine': 'Тёмная, оливковая',
