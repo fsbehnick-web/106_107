@@ -1745,6 +1745,7 @@ try{if((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||na
   body.searching #pulseCard,
   body.searching #nextUpWidget,
   body.searching #viewModeSwitcher,
+  body.searching #sessionBtn,
   body.searching #dayBlock,
   body.searching #daySwap,
   body.searching #weekGridContainer,
@@ -2384,6 +2385,29 @@ b,strong{font-weight:600}
 .view-mode-btn{gap:6px}
 /* закрытые панели и баннер не отбрасывают тень из-за края экрана */
 .detail-sheet:not(.open):not(.dragging),.update-banner:not(.show){box-shadow:none}
+  .session-link,.session-row,.session-tabs button{
+    font:inherit;color:var(--text);background:var(--panel-2);border:1px solid var(--line);
+    border-radius:14px;cursor:pointer;
+  }
+  .session-link{
+    display:flex;align-items:center;gap:10px;width:100%;min-height:44px;
+    padding:10px 14px;margin:0 0 14px;font-size:14px;font-weight:600;
+    background:var(--panel);
+  }
+  .session-link svg,.session-link span{color:var(--g106)}
+  .session-link span{margin-left:auto;font-size:21px;line-height:1}
+  .session-link:hover,.session-row:hover{border-color:var(--g106)}
+  .session-tabs{display:flex;gap:4px;position:sticky;top:0;padding:4px 0 10px;background:var(--panel)}
+  .session-tabs button{flex:1;padding:7px 2px;min-height:40px;font-size:clamp(12px,3.4vw,14px);color:var(--text-dim)}
+  .session-tabs button[aria-pressed="true"]{background:var(--g106-soft);color:var(--g106);border-color:var(--g106)}
+  .session-row{display:grid;width:100%;text-align:left;gap:5px;padding:13px;margin-bottom:9px;overflow-wrap:anywhere}
+  .session-row strong{font-size:15px;line-height:1.35}
+  .session-row b{font-size:12px;color:var(--g107)}
+  .session-row b.consult{color:var(--text-dim);font-weight:500}
+  .session-row small,.session-note{font-size:13px;line-height:1.45;color:var(--text-dim)}
+  .session-when{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;color:var(--g106);font-size:14px;font-weight:600}
+  .session-when span{font-size:12px;background:var(--g106-soft);border-radius:8px;padding:3px 7px}
+  .session-when .only107{color:var(--g107);background:var(--g107-soft)}
 </style>
 </head>
 <body>
@@ -2489,6 +2513,10 @@ b,strong{font-weight:600}
 
   <div class="pulse-card rise-in d1" id="pulseCard" aria-live="polite"></div>
 
+  <button class="session-link" id="sessionBtn" aria-haspopup="dialog" onclick="openSession()">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7"/></svg>
+    Зачёты и экзамены <span aria-hidden="true">›</span>
+  </button>
   <div class="next-up-widget rise-in d1" id="nextUpWidget"></div>
 
   <div class="search-results" id="searchResults" role="region" aria-label="Результаты поиска"></div>
@@ -4557,6 +4585,56 @@ function fillSheet(group, iso, it){
 
 // Универсальное информационное окно (статистика, горячие клавиши) поверх того же bottom-sheet.
 // Разметку карточки пары не трогаем — только прячем и подставляем содержимое в #sheetCustom.
+function openSession(){
+  const groups = groupView === 'both' ? ['106','107'] : [groupView];
+  const sections = ['Зачёты','Пересдачи','Экзамены'];
+  const rows = [[],[],[]];
+  for(const [iso] of dateList){
+    for(const group of groups){
+      for(const {t,w,d} of getDaySchedule('g'+group,iso)){
+        const tab = /^Зач[её]т(?=\s|$)/iu.test(d) ? 0 : /^Пересдача/iu.test(d) ? 1 :
+          /^(Экзамен|Консультация)/iu.test(d) ? 2 : -1;
+        if(tab < 0) continue;
+        const match = rows[tab].find(r=>r.iso===iso && r.t===t && r.w===w && r.d===d);
+        if(match) match.groups.push(group);
+        else rows[tab].push({iso,t,w,d,groups:[group]});
+      }
+    }
+  }
+  const heading = groups.length===2 ? 'Группы 106 и 107' : 'Группа '+groupView;
+  openInfoSheet(heading,'Зачёты и экзамены',
+    '<div class="session-tabs" role="group" aria-label="Раздел сессии">'+
+    sections.map(label=>'<button>'+label+'</button>').join('')+
+    '</div><div id="sessionList" aria-live="polite"></div>');
+  const list = document.getElementById('sessionList');
+  const buttons = dom.sheetCustom.querySelectorAll('.session-tabs button');
+  function show(tab){
+    buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===tab)));
+    const missing = groups.filter(g=>!rows[tab].some(r=>r.groups.includes(g)));
+    list.innerHTML = missing.map(g=>`<p class="session-note">Для группы ${g} пока нет данных в этом разделе.</p>`).join('');
+    for(const {iso,t,w,d,groups:ids} of rows[tab]){
+      const btn = document.createElement('button');
+      btn.className = 'session-row';
+      const [kind,...details] = d.split(' · ');
+      btn.innerHTML = `<span class="session-when">${formatDateLabel(iso)}, ${weekdayNames[weekdayIndex(iso)]} · ${escapeHtml(t)}
+        <span class="${ids.join()==='107'?'only107':''}">${ids.join(' и ')}</span></span>
+        ${tab===2 ? `<b class="${kind==='Консультация'?'consult':''}">${escapeHtml(kind)}</b>` : ''}
+        <strong>${escapeHtml(w)}</strong><small>${escapeHtml(tab===2 ? details.join(' · ') : d)}</small>`;
+      btn.onclick = ()=>{
+        closeSheet();
+        currentDate = iso;
+        goToDate();
+      };
+      list.append(btn);
+    }
+    dom.sheetBody.scrollTop = 0;
+  }
+  buttons.forEach((btn,i)=>btn.onclick=()=>show(i));
+  const upcoming = rows.map((items,i)=>({i,next:items.find(r=>r.iso>=TODAY)}))
+    .filter(x=>x.next).sort((a,b)=>a.next.iso.localeCompare(b.next.iso));
+  show(upcoming[0]?.i ?? (rows[0].length ? 0 : 2));
+}
+
 function openInfoSheet(timeLabel, titleText, htmlContent){
   sheetCtx = null;
   dom.sheet.classList.remove('g106','g107');
