@@ -1161,6 +1161,30 @@ try{if((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||na
   }
   .detail-sheet.open{ transform: translate(-50%, 0); }
   .detail-sheet.dragging{ transition: none; }
+  @media (max-width:899.98px){
+    .detail-sheet.session-sheet{
+      display:flex;
+      flex-direction:column;
+      height:var(--session-height,62vh);
+      height:var(--session-height,62dvh);
+      max-height:calc(100vh - 12px);
+      max-height:calc(100dvh - env(safe-area-inset-top,0px) - 12px);
+    }
+    .session-sheet .sheet-header{flex:none}
+    .session-sheet .sheet-body{min-height:0;max-height:none;flex:1}
+    .session-sheet .sheet-grabber{
+      position:relative;
+      flex:none;
+      background:var(--text-dim);
+      cursor:ns-resize;
+    }
+    .session-sheet .sheet-grabber::before{
+      content:"";
+      position:absolute;
+      inset:-14px -36px -24px;
+    }
+    .session-sheet .sheet-grabber:active{background:var(--g106)}
+  }
   .detail-sheet.g106 .sheet-time{ color: var(--g106); }
   .detail-sheet.g107 .sheet-time{ color: var(--g107); }
   .detail-sheet.g106 .sheet-meta span::before{ background: var(--g106); }
@@ -3896,6 +3920,7 @@ function closeSheet(){
 }
 
 function openSheet(){
+  dom.sheet.classList.toggle('session-sheet',!!dom.sheetCustom.querySelector('#sessionList'));
   dom.sheetScrim.classList.add('open');
   dom.sheet.classList.add('open');
   dom.sheet.setAttribute('aria-hidden','false');
@@ -4149,7 +4174,12 @@ function initSheetDrag(sheetEl, grabberEl, headerEl, closeFn){
       if(delta > sheetHeight * 0.28) closeFn();
     }
   };
-  grabberEl.addEventListener('pointerdown', e=>{ if(!isDesktopSheetLayout()) beginTrack(e.clientY); });
+  grabberEl.addEventListener('pointerdown', e=>{
+    if(isDesktopSheetLayout() || !e.isPrimary || e.button!==0) return;
+    if(sheetEl.classList.contains('session-sheet')){
+      resizeSessionSheet(e);
+    }else beginTrack(e.clientY);
+  });
   headerEl.addEventListener('pointerdown', e=>{ if(!isDesktopSheetLayout()) beginTrack(e.clientY); });
   window.addEventListener('pointermove', e=>{ if(tracking) move(e.clientY); });
   window.addEventListener('pointerup', e=>end(e.clientY));
@@ -4157,6 +4187,31 @@ function initSheetDrag(sheetEl, grabberEl, headerEl, closeFn){
     tracking = false; dragging = false;
     sheetEl.classList.remove('dragging'); sheetEl.style.transform = '';
   });
+}
+// The handle resizes the session list. The title still supports swipe-to-dismiss.
+function resizeSessionSheet(start){
+  const grip = dom.sheetGrabber;
+  const sheet = dom.sheet;
+  const height = sheet.getBoundingClientRect().height;
+  const before = sheet.style.getPropertyValue('--session-height');
+  const viewport = window.innerHeight;
+  const minHeight = Math.min(viewport, Math.max(270, height-dom.sheetBody.clientHeight+140));
+  const move = e=>{
+    if(e.pointerId!==start.pointerId || isDesktopSheetLayout()) return;
+    const next = Math.max(minHeight, Math.min(viewport, height+start.clientY-e.clientY));
+    sheet.style.setProperty('--session-height',next+'px');
+  };
+  const stop = e=>{
+    if(e.pointerId!==start.pointerId) return;
+    if(e.type==='pointercancel') sheet.style.setProperty('--session-height',before);
+    grip.removeEventListener('pointermove',move);
+    grip.removeEventListener('pointercancel',stop);
+    grip.removeEventListener('lostpointercapture',stop);
+  };
+  grip.setPointerCapture(start.pointerId);
+  grip.addEventListener('pointermove',move);
+  grip.addEventListener('pointercancel',stop);
+  grip.addEventListener('lostpointercapture',stop);
 }
 initSheetDrag(dom.sheet, dom.sheetGrabber, dom.sheetHeader, closeSheet);
 initSheetDrag(dom.calSheet, dom.calGrabber, dom.calHeader, closeCalSheet);
