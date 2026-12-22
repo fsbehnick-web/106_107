@@ -2397,9 +2397,27 @@ b,strong{font-weight:600}
   .session-link svg,.session-link span{color:var(--g106)}
   .session-link span{margin-left:auto;font-size:21px;line-height:1}
   .session-link:hover,.session-row:hover{border-color:var(--g106)}
-  .session-tabs{display:flex;gap:4px;position:sticky;top:0;padding:4px 0 10px;background:var(--panel)}
-  .session-tabs button{flex:1;padding:7px 2px;min-height:40px;font-size:clamp(12px,3.4vw,14px);color:var(--text-dim)}
-  .session-tabs button[aria-pressed="true"]{background:var(--g106-soft);color:var(--g106);border-color:var(--g106)}
+  .session-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;position:sticky;top:0;z-index:1;padding:4px 0 10px;background:var(--panel)}
+  .session-tabs button{padding:7px 2px;min-height:40px;font-size:clamp(12px,3.4vw,14px);color:var(--text-dim)}
+  .session-tabs button[aria-pressed="true"]{color:var(--g106)}
+  .session-tabs::after{
+    content:"";position:absolute;inset:4px auto 10px 0;width:calc((100% - 8px)/3);
+    box-sizing:border-box;border:1px solid var(--g106);border-radius:14px;
+    background:var(--g106-soft);pointer-events:none;
+    transform:translateX(calc(var(--tab,0) * (100% + 4px)));
+  }
+  @media (prefers-reduced-motion:no-preference){
+    .session-tabs.moving::after{transition:transform 200ms var(--ease)}
+    .session-link,.session-row,.session-link svg,.session-link span{transition:transform 150ms var(--ease),border-color 150ms var(--ease)}
+    .session-link:active,.session-row:active{transform:scale(.98)}
+    .session-link:active svg{transform:translateY(-2px) rotate(-12deg)}
+  }
+  @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+    .session-link:hover svg{transform:translateY(-2px) rotate(-12deg)}
+    .session-link:hover span{transform:translateX(3px)}
+  }
+  #sessionList{overflow-x:clip}
+  .session-row:focus-visible{outline-offset:-3px}
   .session-row{display:grid;width:100%;text-align:left;gap:5px;padding:13px;margin-bottom:9px;overflow-wrap:anywhere}
   .session-row strong{font-size:15px;line-height:1.35}
   .session-row b{font-size:12px;color:var(--g107)}
@@ -3101,6 +3119,23 @@ function updateWeekNav(){
   dom.weekLabel.innerHTML = `${rangeLabel}${chipHtml}`;
 }
 
+// Animate only explicit navigation, never background refreshes or clock updates.
+const motionOK = matchMedia('(prefers-reduced-motion: no-preference)');
+let keyboardNav = false;
+document.addEventListener('keydown',()=>{keyboardNav=true},true);
+document.addEventListener('pointerdown',()=>{keyboardNav=false},true);
+function revealSchedule(elements, direction=0){
+  if(keyboardNav || !motionOK.matches || !Element.prototype.animate) return;
+  const easing = getComputedStyle(document.documentElement).getPropertyValue('--ease').trim() || 'ease-out';
+  Array.from(elements).forEach((el,i)=>{
+    el.getAnimations().filter(a=>a.id==='schedule-in').forEach(a=>a.cancel());
+    el.animate([
+      {opacity:.35,transform:direction ? `translateX(${direction*12}px)` : 'translateY(8px)'},
+      {opacity:1,transform:'none'}
+    ],{id:'schedule-in',duration:180,delay:Math.min(i,3)*30,easing,fill:'backwards'});
+  });
+}
+
 function shiftWeek(delta){
   const weekStart = getWeekStart(currentDate);
   const weekdayOffset = Math.round((new Date(currentDate+"T00:00:00") - new Date(weekStart+"T00:00:00")) / 86400000);
@@ -3111,6 +3146,8 @@ function shiftWeek(delta){
   if(target === currentDate) return;
   currentDate = target;
   goToDate();
+  revealSchedule(currentViewMode==='grid' ? dom.weekGrid.querySelectorAll('.gv-day-card') :
+    [dom.weekLabel,dom.rail], Math.sign(delta));
 }
 
 function stepDay(delta){
@@ -4608,7 +4645,12 @@ function openSession(){
     '</div><div id="sessionList" aria-live="polite"></div>');
   const list = document.getElementById('sessionList');
   const buttons = dom.sheetCustom.querySelectorAll('.session-tabs button');
+  const tabs = buttons[0].parentElement;
+  let previous = null;
   function show(tab){
+    if(tab===previous) return;
+    tabs.classList.toggle('moving',previous!==null && !keyboardNav);
+    tabs.style.setProperty('--tab',tab);
     buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===tab)));
     const missing = groups.filter(g=>!rows[tab].some(r=>r.groups.includes(g)));
     list.innerHTML = missing.map(g=>`<p class="session-note">Для группы ${g} пока нет данных в этом разделе.</p>`).join('');
@@ -4628,6 +4670,8 @@ function openSession(){
       list.append(btn);
     }
     dom.sheetBody.scrollTop = 0;
+    revealSchedule(list.children,previous===null ? 0 : Math.sign(tab-previous));
+    previous = tab;
   }
   buttons.forEach((btn,i)=>btn.onclick=()=>show(i));
   const upcoming = rows.map((items,i)=>({i,next:items.find(r=>r.iso>=TODAY)}))
@@ -4761,6 +4805,7 @@ function loadViewMode(){
 }
 
 function switchViewMode(mode, persist = true){
+  const previous = currentViewMode;
   currentViewMode = mode === 'grid' ? 'grid' : 'list';
   if(persist){ try{ localStorage.setItem(VIEW_MODE_KEY, currentViewMode); }catch(e){} }
 
@@ -4775,6 +4820,9 @@ function switchViewMode(mode, persist = true){
   dom.daySwap.style.display = grid ? 'none' : '';
   dom.weekGridContainer.classList.toggle('show', grid);
   if(grid) buildWeekGrid();
+  if(persist && previous!==currentViewMode){
+    revealSchedule(grid ? dom.weekGrid.querySelectorAll('.gv-day-card') : [dom.rail,dom.daySwap]);
+  }
   if(typeof showScrollTodayIfNeeded === 'function') requestAnimationFrame(showScrollTodayIfNeeded);
 }
 
